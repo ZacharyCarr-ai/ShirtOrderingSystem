@@ -1,6 +1,6 @@
 Parade Shirt Tracker
 
-A single-file web app for dance studios to track parade shirt orders: who ordered what size, what they've paid, what's been handed out, and how many of each size to order from the vendor. No account, install, or internet connection needed. Just open the HTML file in a browser.
+A single-file web app for dance studios to track parade shirt orders: who ordered what size, what they've paid, what's been handed out, and how many of each size to order from the vendor. No account, install, or internet connection needed. Just open the HTML file in a browser. Made with the help of Claude.
 
 Features
 Family orders. Each order has the dancer's first and last name, a class or group, and contact info. The dancer's shirt has its own size and quantity (for a kid who wants two). There are also four slots for Adult 1, Adult 2, Adult 3, and Adult 4, each with a size. No names or genders are stored for adults.
