@@ -1,0 +1,347 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Parade Shirt Tracker</title>
+<style>
+:root{--bg:#faf8f5;--card:#fff;--ink:#241f2b;--mut:#6b6577;--line:#e3dde8;--acc:#7a3ff2;--ok:#1f8a4c;--warn:#c2410c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#17141c;--card:#221e2a;--ink:#f1edf6;--mut:#a69fb3;--line:#38323f;--acc:#a785ff;--ok:#4cc27f;--warn:#fb923c;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#17141c;--card:#221e2a;--ink:#f1edf6;--mut:#a69fb3;--line:#38323f;--acc:#a785ff;--ok:#4cc27f;--warn:#fb923c;color-scheme:dark}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.4 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:760px;margin:0 auto;padding:16px}
+h1{font-size:1.4rem;margin:.2rem 0 .8rem}h2{font-size:1.1rem;margin:1rem 0 .5rem}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:8px;margin-bottom:12px}
+.stat{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
+.stat b{display:block;font-size:1.1rem}.stat span,.mut{color:var(--mut);font-size:.85rem}
+.tabs{display:flex;gap:6px;margin-bottom:10px}
+button,select,input{font:inherit;color:var(--ink)}
+button{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px 12px;cursor:pointer}
+.tabs button{flex:1}.tabs .on,.pri{background:var(--acc);color:#fff;border-color:var(--acc)}
+.danger{background:var(--warn);color:#fff;border-color:var(--warn)}
+input,select{width:100%;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:8px}
+.bar{display:flex;gap:8px;margin-bottom:10px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;display:grid;gap:6px}
+.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:space-between}
+.row input{flex:1;min-width:100px}
+.tag,.pill{font-size:.78rem;border:1px solid var(--line);border-radius:99px;padding:2px 9px}
+.pill.ok{color:var(--ok);border-color:var(--ok)}.pill.warn{color:var(--warn);border-color:var(--warn)}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}.wide{grid-column:1/-1}
+label{display:grid;gap:3px;font-size:.85rem;color:var(--mut)}
+table{width:100%;border-collapse:collapse}td,th{padding:6px;border-bottom:1px solid var(--line);text-align:left}
+.scroll{overflow-x:auto}
+.note{color:var(--mut);font-size:.8rem;margin-top:14px}
+#msg{min-height:1.2rem;color:var(--ok);font-size:.9rem;margin-bottom:6px}
+.evbar{display:flex;gap:8px;align-items:center;margin-bottom:10px;font-weight:600}.evbar select{flex:1}
+[hidden]{display:none!important}
+</style>
+</head>
+<body>
+<main>
+<h1>Parade shirt tracker</h1>
+<label class="evbar">Event<select id="ev"></select></label>
+<div id="stats" class="stats"></div>
+<nav class="tabs">
+<button data-tab="orders" class="on">Orders</button>
+<button data-tab="add">Add order</button>
+<button data-tab="sizes">Sizes &amp; tools</button>
+</nav>
+<div id="msg" role="status"></div>
+
+<section id="v-orders">
+<div class="bar"><input id="q" placeholder="Search name or class"><select id="f" style="max-width:150px"><option value="all">All orders</option><option value="unpaid">Unpaid</option><option value="undel">Not delivered</option></select></div>
+<div id="list"></div>
+</section>
+
+<section id="v-add" hidden>
+<h2 id="formTitle">New order</h2>
+<div class="grid">
+<label class="wide">Event (for example, 2027 Thanksgiving Parade)<input id="event" list="evs" autocomplete="off"></label><datalist id="evs"></datalist>
+<label>Dancer first name<input id="first"></label>
+<label>Dancer last name<input id="last"></label>
+<label>Class / group<input id="cls"></label>
+<label>Contact (phone or email)<input id="contact"></label>
+<label>Dancer shirt size<select id="dSize"></select></label>
+<label>Dancer shirt quantity<input id="dQty" type="number" min="1" value="1"></label>
+<label>Adult 1 size<select id="a0"></select></label>
+<label>Adult 2 size<select id="a1"></select></label>
+<label>Adult 3 size<select id="a2"></select></label>
+<label>Adult 4 size<select id="a3"></select></label>
+<label>Paid so far ($)<input id="paid" type="number" min="0" step="0.01" value="0"></label>
+<label>Delivery<select id="deliv"><option value="no">Not delivered</option><option value="yes">Delivered</option></select></label>
+<label>Notes<input id="notes"></label>
+</div>
+<p id="preview" class="mut"></p>
+<div class="row" style="justify-content:flex-start"><button id="save" class="pri">Save order</button><button id="cancel">Cancel</button></div>
+</section>
+
+<section id="v-sizes" hidden>
+<h2 id="sizesTitle">Shirts to order from vendor</h2>
+<div id="sizesBody" class="scroll"></div>
+<h2>Prices</h2>
+<p id="pLabel" class="mut"></p>
+<div class="grid">
+<label>Youth shirt ($)<input id="pY" type="number" min="0" step="0.01"></label>
+<label>Adult shirt ($)<input id="pA" type="number" min="0" step="0.01"></label>
+</div>
+<h2>Data file</h2>
+<p id="fileInfo" class="mut"></p>
+<div class="row" style="justify-content:flex-start"><button id="fNew">Create data file</button><button id="fOpen">Open data file</button><button id="fRe" hidden>Reconnect</button></div>
+<p class="mut">Pick a file once and the app updates it automatically with every new order or payment. Opening a file that already has orders loads them.</p>
+<h2>Spreadsheet</h2>
+<div class="row" style="justify-content:flex-start">
+<button id="exp">Export CSV</button>
+<label style="display:inline-block"><span class="pill" style="cursor:pointer;display:inline-block;padding:8px 12px;border-radius:8px">Import CSV</span><input id="imp" type="file" accept=".csv,text/csv" hidden></label>
+</div>
+<p class="mut">Export covers the event chosen at the top of the page, or all events. Import uses the same columns as the export (First name, Last name, Class, Contact, Dancer size, Dancer qty, Adult 1&ndash;4 size, Paid, Delivered, Notes, Event, ID). Sizes: YXS, YS, YM, YL, YXL, AS, AM, AL, AXL, A2XL, A3XL. When you import, rows that match an existing order (by ID, or by event plus dancer name) update that order instead of creating a duplicate, and new dancers are added. You review every change before it is applied.</p>
+<div id="impPrev" class="card" hidden></div>
+</section>
+<p id="where" class="note"></p>
+</main>
+
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
+const LABEL={YXS:"Youth XS",YS:"Youth S",YM:"Youth M",YL:"Youth L",YXL:"Youth XL",AS:"Adult S",AM:"Adult M",AL:"Adult L",AXL:"Adult XL",A2XL:"Adult 2XL",A3XL:"Adult 3XL"};
+const SIZES=Object.keys(LABEL);
+const H=["First name","Last name","Class","Contact","Dancer size","Dancer qty","Adult 1 size","Adult 2 size","Adult 3 size","Adult 4 size","Paid","Delivered","Notes","Event","ID"];
+const money=n=>"$"+(+n).toFixed(2);
+let state={orders:[],prices:{youth:18,adult:20},eventPrices:{},sel:"__all__"},editId=null,delId=null,fh=null,saved=null,timer;
+
+function normalize(s){s=s||{};s.orders=Array.isArray(s.orders)?s.orders:[];s.prices=Object.assign({youth:18,adult:20},s.prices);s.eventPrices=s.eventPrices||{};s.sel=s.sel||"__all__";s.orders.forEach(o=>o.event=o.event||"");return s}
+try{const l=localStorage.getItem("shirts");if(l)state=normalize(JSON.parse(l))}catch(e){}
+
+const evP=e=>state.eventPrices[e]||state.prices;
+const price=(sz,e)=>sz[0]==="Y"?+evP(e).youth:+evP(e).adult;
+function shirts(o){const a=[];if(o.dSize)a.push({who:o.first+" "+o.last,size:o.dSize,qty:+o.dQty||1});(o.adults||[]).forEach((s,i)=>{if(s)a.push({who:"Adult "+(i+1),size:s,qty:1})});return a}
+const total=o=>shirts(o).reduce((t,x)=>t+x.qty*price(x.size,o.event),0);
+const owed=o=>Math.max(0,total(o)-(+o.paid||0));
+const nextId=()=>Math.max(0,...state.orders.map(o=>o.id))+1;
+const note=t=>{$("msg").textContent=t;clearTimeout(note.t);note.t=setTimeout(()=>$("msg").textContent="",4000)};
+
+const status=t=>{$("where").textContent=t};
+const FSA=!!(window.showSaveFilePicker&&window.showOpenFilePicker);
+function persist(){
+  clearTimeout(timer);
+  timer=setTimeout(async()=>{
+    const payload=JSON.stringify(state,null,1);
+    try{localStorage.setItem("shirts",payload)}catch(e){}
+    if(fh){
+      try{const w=await fh.createWritable();await w.write(payload);await w.close();status("Saved to “"+fh.name+"” at "+new Date().toLocaleTimeString()+".")}
+      catch(e){fh=null;fileUI();status("Couldn’t write to the data file. Tap Reconnect in Sizes & tools. Your orders are still saved in this browser.")}
+    }
+  },300);
+}
+
+function renderStats(){
+  const all=vis(),n=all.reduce((a,o)=>a+shirts(o).reduce((b,x)=>b+x.qty,0),0);
+  const billed=all.reduce((a,o)=>a+total(o),0),paid=all.reduce((a,o)=>a+(+o.paid||0),0);
+  $("stats").innerHTML=[["Orders",all.length],["Shirts",n],["Billed",money(billed)],["Collected",money(paid)],["Outstanding",money(Math.max(0,billed-paid))]]
+    .map(([k,v])=>`<div class="stat"><b>${v}</b><span>${k}</span></div>`).join("");
+}
+
+function card(o){
+  const t=total(o),ow=owed(o),sh=shirts(o),n=sh.reduce((a,x)=>a+x.qty,0);
+  return `<div class="card" data-id="${o.id}">
+<div class="row"><b>${esc(o.last)}, ${esc(o.first)}</b><span class="tag">${state.sel==="__all__"?esc(o.event||"No event")+" · ":""}${esc(o.cls||"No class")}</span></div>
+<div class="mut">${sh.map(x=>esc(x.who)+": "+(x.qty>1?x.qty+"× ":"")+esc(LABEL[x.size]||x.size)).join(" · ")||"No shirts"}</div>
+${o.contact?`<div class="mut">${esc(o.contact)}</div>`:""}${o.notes?`<div class="mut">Note: ${esc(o.notes)}</div>`:""}
+<div class="row"><span>${n} shirt${n==1?"":"s"} · ${money(t)}</span><span class="pill ${ow>0?"warn":"ok"}">${ow>0?"Owes "+money(ow):"Paid"}</span><span class="pill ${o.delivered?"ok":""}">${o.delivered?"Delivered":"Not delivered"}</span></div>
+<div class="row"><input type="number" min="0" step="0.01" placeholder="Payment amount ($)"><button data-act="pay">Add payment</button></div>
+<div class="row"><button data-act="dlv">${o.delivered?"Undo delivered":"Mark delivered"}</button><button data-act="edit">Edit</button><button data-act="del" class="${delId===o.id?"danger":""}">${delId===o.id?"Tap again to delete":"Delete"}</button></div>
+</div>`;
+}
+
+function renderList(){
+  const q=$("q").value.toLowerCase(),f=$("f").value;
+  const l=vis().filter(o=>(o.first+" "+o.last+" "+o.cls).toLowerCase().includes(q)&&(f=="all"||(f=="unpaid"&&owed(o)>0)||(f=="undel"&&!o.delivered)))
+    .sort((a,b)=>(a.last+a.first).localeCompare(b.last+b.first));
+  $("list").innerHTML=l.map(card).join("")||`<p class="mut">${state.orders.length?"No matching orders.":"No orders yet. Tap “Add order” to start."}</p>`;
+}
+
+function renderSizes(){
+  const c={};vis().forEach(o=>shirts(o).forEach(x=>c[x.size]=(c[x.size]||0)+x.qty));
+  const rows=SIZES.filter(s=>c[s]);
+  $("sizesBody").innerHTML=rows.length?`<table><tr><th>Size</th><th>Shirts</th></tr>${rows.map(s=>`<tr><td>${LABEL[s]}</td><td>${c[s]}</td></tr>`).join("")}<tr><th>Total</th><th>${rows.reduce((a,s)=>a+c[s],0)}</th></tr></table>`:`<p class="mut">No shirts yet.</p>`;
+  const P=state.sel==="__all__"||state.sel==="__none__"?state.prices:evP(state.sel);$("pY").value=P.youth;$("pA").value=P.adult;
+  $("sizesTitle").textContent="Shirts to order from vendor"+(state.sel==="__all__"?" (all events)":state.sel==="__none__"?" (no event)":" — "+state.sel);
+  $("pLabel").textContent=state.sel==="__all__"||state.sel==="__none__"?"These are the default prices for new events. Pick an event at the top to change its prices.":"Prices for "+state.sel+". Other events keep their own prices.";
+}
+
+const vis=()=>state.sel==="__all__"?state.orders:state.orders.filter(o=>state.sel==="__none__"?!o.event:o.event===state.sel);
+function renderEvents(){
+  const evs=[...new Set(state.orders.map(o=>o.event).filter(Boolean))].sort().reverse(),none=state.orders.some(o=>!o.event);
+  if(state.sel!=="__all__"&&!(state.sel==="__none__"?none:evs.includes(state.sel)))state.sel="__all__";
+  $("ev").innerHTML='<option value="__all__">All events</option>'+evs.map(e=>`<option value="${esc(e)}">${esc(e)}</option>`).join("")+(none?'<option value="__none__">No event assigned</option>':"");
+  $("ev").value=state.sel;
+  $("evs").innerHTML=evs.map(e=>`<option value="${esc(e)}">`).join("");
+}
+function renderAll(){renderEvents();renderStats();renderList();renderSizes()}
+$("ev").onchange=()=>{state.sel=$("ev").value;persist();renderAll();if(editId===null)resetForm()};
+
+function showTab(t){
+  ["orders","add","sizes"].forEach(k=>$("v-"+k).hidden=k!==t);
+  document.querySelectorAll(".tabs button").forEach(b=>b.classList.toggle("on",b.dataset.tab===t));
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{if(b.dataset.tab==="add"&&editId===null)resetForm();showTab(b.dataset.tab)});
+
+const opts='<option value="">— none —</option><optgroup label="Youth">'+SIZES.filter(s=>s[0]=="Y").map(s=>`<option value="${s}">${LABEL[s]}</option>`).join("")+'</optgroup><optgroup label="Adult">'+SIZES.filter(s=>s[0]=="A").map(s=>`<option value="${s}">${LABEL[s]}</option>`).join("")+"</optgroup>";
+["dSize","a0","a1","a2","a3"].forEach(id=>$(id).innerHTML=opts);
+
+const readForm=()=>({event:$("event").value.trim(),first:$("first").value.trim(),last:$("last").value.trim(),cls:$("cls").value.trim(),contact:$("contact").value.trim(),dSize:$("dSize").value,dQty:Math.max(1,parseInt($("dQty").value)||1),adults:[0,1,2,3].map(i=>$("a"+i).value),paid:parseFloat($("paid").value)||0,delivered:$("deliv").value==="yes",notes:$("notes").value.trim()});
+function fillForm(o){
+  $("event").value=o.event||"";$("first").value=o.first;$("last").value=o.last;$("cls").value=o.cls||"";$("contact").value=o.contact||"";
+  $("dSize").value=o.dSize||"";$("dQty").value=o.dQty||1;[0,1,2,3].forEach(i=>$("a"+i).value=(o.adults||[])[i]||"");
+  $("paid").value=o.paid||0;$("deliv").value=o.delivered?"yes":"no";$("notes").value=o.notes||"";preview();
+}
+function modeUI(){const ed=editId!==null,o=ed&&state.orders.find(x=>x.id===editId);$("formTitle").textContent=ed?"Update order: "+o.last+", "+o.first:"New order";$("save").textContent=ed?"Update order":"Save order";document.querySelector('[data-tab="add"]').textContent=ed?"Edit order":"Add order"}
+function resetForm(){editId=null;modeUI();fillForm({event:state.sel==="__all__"||state.sel==="__none__"?"":state.sel,first:"",last:"",dQty:1,adults:[],paid:0})}
+function preview(){const o=readForm(),t=total(o);$("preview").textContent=`Total: ${money(t)} · Balance: ${money(Math.max(0,t-o.paid))}`}
+document.querySelectorAll("#v-add input,#v-add select").forEach(e=>e.oninput=preview);
+
+$("save").onclick=()=>{
+  const o=readForm();
+  if(!o.event){note("Please enter the event, like 2027 Thanksgiving Parade.");return}
+  if(!o.first||!o.last){note("Please enter the dancer’s first and last name.");return}
+  if(!shirts(o).length){note("Choose at least one shirt size.");return}
+  const wasEdit=editId!==null;
+  if(editId!==null){const old=state.orders.find(x=>x.id===editId);Object.assign(old,o)}
+  else state.orders.push(Object.assign({id:nextId(),delivered:false},o));
+  if(!state.eventPrices[o.event])state.eventPrices[o.event]=Object.assign({},state.prices);state.sel=o.event;persist();renderAll();resetForm();showTab("orders");note(wasEdit?"Order updated.":"Order saved.");
+};
+$("cancel").onclick=()=>{resetForm();showTab("orders")};
+
+$("list").addEventListener("click",e=>{
+  const b=e.target.closest("button");if(!b)return;
+  const c=b.closest(".card"),o=state.orders.find(x=>x.id==c.dataset.id),a=b.dataset.act;
+  if(a==="pay"){const v=parseFloat(c.querySelector("input").value);if(!(v>0))return;o.paid=Math.round(((+o.paid||0)+v)*100)/100;delId=null}
+  else if(a==="dlv"){o.delivered=!o.delivered;delId=null}
+  else if(a==="edit"){editId=o.id;fillForm(o);modeUI();showTab("add");return}
+  else if(a==="del"){if(delId===o.id){state.orders=state.orders.filter(x=>x!==o);delId=null}else{delId=o.id;renderList();return}}
+  persist();renderAll();
+});
+$("q").oninput=renderList;$("f").onchange=renderList;
+function setPrice(k,v){if(state.sel==="__all__"||state.sel==="__none__")state.prices[k]=v;else state.eventPrices[state.sel]=Object.assign({},evP(state.sel),{[k]:v});persist();renderAll()}
+$("pY").onchange=()=>setPrice("youth",parseFloat($("pY").value)||0);
+$("pA").onchange=()=>setPrice("adult",parseFloat($("pA").value)||0);
+
+const q=v=>'"'+String(v??"").replace(/"/g,'""')+'"';
+$("exp").onclick=()=>{
+  const rows=[[...H,"Total","Owed"],...vis().map(o=>[o.first,o.last,o.cls,o.contact,o.dSize,o.dQty,...[0,1,2,3].map(i=>(o.adults||[])[i]||""),o.paid,o.delivered?"yes":"no",o.notes,o.event,o.id,total(o).toFixed(2),owed(o).toFixed(2)])];
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([rows.map(r=>r.map(q).join(",")).join("\n")],{type:"text/csv"}));
+  a.download="parade-shirts-"+(state.sel==="__all__"?"all-events":state.sel==="__none__"?"no-event":state.sel).replace(/[^a-z0-9]+/gi,"-").replace(/^-|-$/g,"").toLowerCase()+".csv";document.body.appendChild(a);a.click();a.remove();
+  setTimeout(()=>URL.revokeObjectURL(a.href),1000);
+};
+
+function parseCSV(t){
+  const r=[];let row=[],c="",inq=false;
+  for(let i=0;i<t.length;i++){const ch=t[i];
+    if(inq){if(ch=='"'){if(t[i+1]=='"'){c+='"';i++}else inq=false}else c+=ch}
+    else if(ch=='"')inq=true;
+    else if(ch==","){row.push(c);c=""}
+    else if(ch=="\n"||ch=="\r"){if(ch=="\r"&&t[i+1]=="\n")i++;row.push(c);c="";r.push(row);row=[]}
+    else c+=ch}
+  if(c||row.length){row.push(c);r.push(row)}
+  return r.filter(x=>x.some(v=>v.trim()));
+}
+const COLS=[["first",0],["last",1],["cls",2],["contact",3],["dSize",4],["dQty",5],["a0",6],["a1",7],["a2",8],["a3",9],["paid",10],["delivered",11],["notes",12],["event",13]];
+const FL={first:"First name",last:"Last name",cls:"Class",contact:"Contact",dSize:"Dancer size",dQty:"Dancer qty",a0:"Adult 1 size",a1:"Adult 2 size",a2:"Adult 3 size",a3:"Adult 4 size",paid:"Paid",delivered:"Delivered",notes:"Notes",event:"Event"};
+const getF=(o,k)=>/^a\d$/.test(k)?(o.adults||[])[+k[1]]||"":o[k];
+function setF(o,k,v){if(/^a\d$/.test(k)){o.adults=o.adults||["","","",""];o.adults[+k[1]]=v}else o[k]=v}
+const show=(k,v)=>k==="delivered"?(v?"yes":"no"):(v===""||v==null?"(blank)":String(v));
+let pend=null;
+$("imp").onchange=async e=>{
+  const file=e.target.files[0];if(!file)return;
+  try{
+    const rows=parseCSV(await file.text()),hd=rows.shift().map(h=>h.trim().toLowerCase()),ix=H.map(h=>hd.indexOf(h.toLowerCase()));
+    if(ix[0]<0||ix[1]<0)throw new Error("cols");
+    const used=new Set();
+    pend={ups:[],adds:[],same:0};
+    for(const r of rows){
+      const cell=i=>ix[i]>=0?(r[ix[i]]||"").trim():"",rec={};
+      COLS.forEach(([k,i])=>{
+        if(ix[i]<0)return;
+        let v=cell(i);
+        if(k==="dSize"||/^a\d$/.test(k)){v=v.toUpperCase().replace(/\s/g,"");v=SIZES.includes(v)?v:""}
+        else if(k==="dQty")v=Math.max(1,parseInt(v)||1);
+        else if(k==="paid")v=parseFloat(v)||0;
+        else if(k==="delivered")v=/^y/i.test(v);
+        rec[k]=v;
+      });
+      if(!rec.first&&!rec.last)continue;
+      const useEv=!!rec.event,idv=cell(14),key=o=>[useEv?o.event:"",o.first,o.last].join("|").toLowerCase();
+      const byId=idv?state.orders.find(o=>String(o.id)===idv&&!used.has(o)):null;
+      const byName=state.orders.filter(o=>!used.has(o)&&key(o)===key(rec));
+      const m=byId&&key(byId)===key(rec)?byId:byName.length===1?byName[0]:byId&&!byName.length?byId:null;
+      if(m){
+        used.add(m);
+        const ch=[];
+        COLS.forEach(([k])=>{if(!(k in rec)||(k==="event"&&!rec.event))return;const a=getF(m,k),b=rec[k];if(String(a)!==String(b))ch.push([k,a,b])});
+        if(ch.length)pend.ups.push({o:m,ch});else pend.same++;
+      }else pend.adds.push(rec);
+    }
+    showPending();
+  }catch(err){pend=null;note(err.message==="cols"?"That CSV needs First name and Last name columns.":"Couldn’t read that file.")}
+  e.target.value="";
+};
+function showPending(){
+  const p=pend,box=$("impPrev");
+  box.hidden=false;
+  if(!p||(!p.ups.length&&!p.adds.length)){
+    box.innerHTML=`<p>Nothing to change${p&&p.same?": "+p.same+" record"+(p.same==1?"":"s")+" already match.":"."}</p><div><button id="impX">Close</button></div>`;
+    $("impX").onclick=()=>{pend=null;box.hidden=true};return;
+  }
+  box.innerHTML=`<b>Review before applying</b><div class="mut">${p.ups.length} to update · ${p.adds.length} new · ${p.same} unchanged</div>`
+    +p.ups.map(u=>`<div class="mut"><b>${esc(u.o.last)}, ${esc(u.o.first)}</b> (${esc(u.o.event||"no event")}): ${u.ch.map(([k,a,b])=>esc(FL[k])+" "+esc(show(k,a))+" → "+esc(show(k,b))).join("; ")}</div>`).join("")
+    +(p.adds.length?`<div class="mut">New: ${p.adds.map(r=>esc((r.last||"")+", "+(r.first||""))).join("; ")}</div>`:"")
+    +`<div class="row" style="justify-content:flex-start"><button id="impGo" class="pri">Apply changes</button><button id="impX">Cancel</button></div>`;
+  $("impX").onclick=()=>{pend=null;box.hidden=true};
+  $("impGo").onclick=applyPending;
+}
+function applyPending(){
+  const p=pend;if(!p)return;
+  const defEv=state.sel==="__all__"||state.sel==="__none__"?"":state.sel;
+  p.ups.forEach(u=>u.ch.forEach(([k,,b])=>setF(u.o,k,b)));
+  p.adds.forEach(rec=>{
+    const o={id:nextId(),first:"",last:"",cls:"",contact:"",event:"",dSize:"",dQty:1,adults:["","","",""],paid:0,delivered:false,notes:""};
+    Object.keys(rec).forEach(k=>setF(o,k,rec[k]));
+    if(!o.event)o.event=defEv;
+    state.orders.push(o);
+  });
+  state.orders.forEach(o=>{if(o.event&&!state.eventPrices[o.event])state.eventPrices[o.event]=Object.assign({},state.prices)});
+  persist();renderAll();$("impPrev").hidden=true;pend=null;
+  note("Updated "+p.ups.length+", added "+p.adds.length+".");
+}
+
+const FT={types:[{description:"Shirt orders",accept:{"application/json":[".json"]}}]};
+function idb(mode,fn){return new Promise((res,rej)=>{const r=indexedDB.open("shirtapp",1);r.onupgradeneeded=()=>r.result.createObjectStore("kv");r.onsuccess=()=>{const t=r.result.transaction("kv",mode),rq=fn(t.objectStore("kv"));t.oncomplete=()=>res(rq.result);t.onerror=()=>rej(t.error)};r.onerror=()=>rej(r.error)})}
+function fileUI(){
+  $("fNew").hidden=$("fOpen").hidden=!FSA;
+  $("fRe").hidden=!(FSA&&saved&&!fh);
+  $("fileInfo").textContent=!FSA?"This browser can’t keep a data file up to date automatically (Chrome or Edge on a computer can). Your orders are saved in this browser; use Export CSV to back them up.":fh?"Connected to “"+fh.name+"”. It updates automatically with every change.":saved?"Last file used: “"+saved.name+"”. Tap Reconnect to keep updating it.":"No data file yet. Create one, or open an existing one.";
+}
+async function useFile(h){
+  let d=null;
+  try{d=JSON.parse(await (await h.getFile()).text())}catch(e){}
+  fh=h;saved=h;
+  if(d&&Array.isArray(d.orders)&&d.orders.length){state=normalize(d);renderAll()}
+  idb("readwrite",s=>s.put(h,"fh")).catch(()=>{});
+  persist();fileUI();
+}
+const fail=(e,m)=>{if(e&&e.name!=="AbortError")note(m)};
+$("fNew").onclick=async()=>{try{await useFile(await showSaveFilePicker({suggestedName:"parade-shirt-orders.json",...FT}))}catch(e){fail(e,"Couldn’t create the file.")}};
+$("fOpen").onclick=async()=>{try{const[h]=await showOpenFilePicker(FT);await useFile(h)}catch(e){fail(e,"Couldn’t open that file.")}};
+$("fRe").onclick=async()=>{try{if(await saved.requestPermission({mode:"readwrite"})==="granted")await useFile(saved);else note("Permission wasn’t granted.")}catch(e){fail(e,"Couldn’t reconnect. Try Open data file.")}};
+
+status("Orders are saved in this browser. Connect a data file in Sizes & tools to keep a copy that updates automatically.");
+renderAll();resetForm();fileUI();
+if(FSA)idb("readonly",s=>s.get("fh")).then(async h=>{
+  if(!h)return;saved=h;fileUI();
+  try{if(await h.queryPermission({mode:"readwrite"})==="granted")await useFile(h)}catch(e){}
+}).catch(()=>{});
+</script>
+</body>
+</html>
